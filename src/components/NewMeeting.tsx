@@ -4,7 +4,7 @@ import { CalendarDays, FileText, Wand2 } from "lucide-react";
 export default function NewMeeting({
   onExtract,
 }: {
-  onExtract: (title: string, date: string) => void;
+  onExtract: (title: string, date: string, notes: string) => void;
 }) {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -21,7 +21,7 @@ export default function NewMeeting({
       return;
     }
     setError("");
-    onExtract(title.trim(), date);
+    onExtract(title.trim(), date, notes.trim());
   };
 
   return (

@@ -1,30 +1,28 @@
 import { useState } from "react";
 import { Priority, priorityStyles } from "@/data/sampleData";
-import { Check, X, CheckCheck } from "lucide-react";
+import { Check, X, CheckCheck, Loader2, AlertTriangle } from "lucide-react";
 
-export type Suggestion = Omit<Task, "status" | "id"> & { id: string };
-
-const makeSuggestions = (meetingTitle: string): Suggestion[] => {
-  const today = new Date();
-  const iso = (offset: number) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + offset);
-    return d.toISOString().slice(0, 10);
-  };
-  return [
-    { id: "s1", title: "Share meeting summary with the team", owner: "Sarah Chen", dueDate: iso(2), priority: "Medium", type: "Docs" },
-    { id: "s2", title: "Prepare updated timeline for review", owner: "Miguel Torres", dueDate: iso(4), priority: "High", type: "Planning" },
-    { id: "s3", title: "Schedule follow-up with stakeholders", owner: "Jake Wilson", dueDate: iso(6), priority: "Medium", type: "Planning" },
-    { id: "s4", title: "Document decisions and open questions", owner: "Priya Patel", dueDate: iso(3), priority: "Low", type: "Docs" },
-  ];
+export type Suggestion = {
+  id: string;
+  title: string;
+  description: string;
+  owner: string;
+  dueDate: string;
+  priority: Priority;
+  type: string;
 };
 
 type Props = {
+  loading: boolean;
+  error: string | null;
+  suggestions: Suggestion[];
+  meetingSummary: string;
+  onRetry: () => void;
   onDone: (approved: Suggestion[]) => void;
 };
 
-export default function Review({ onDone }: Props) {
-  const [suggestions, setSuggestions] = useState<Suggestion[]>(makeSuggestions);
+export default function Review({ loading, error, suggestions: initial, meetingSummary, onRetry, onDone }: Props) {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>(initial);
 
   const update = (id: string, field: keyof Suggestion, value: string) =>
     setSuggestions((prev) => prev.map((s) => (s.id === id ? { ...s, [field]: value } : s)));
@@ -42,10 +40,41 @@ export default function Review({ onDone }: Props) {
     onDone(suggestions);
   };
 
+  if (loading) {
+    return (
+      <div className="max-w-3xl mx-auto">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center">
+          <Loader2 size={28} className="animate-spin text-blue-600 mx-auto mb-4" />
+          <p className="text-sm font-medium text-slate-700">Extracting…</p>
+          <p className="text-xs text-slate-500 mt-1">Reading your notes and pulling out the action items.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-3xl mx-auto">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center">
+          <AlertTriangle size={28} className="text-red-500 mx-auto mb-4" />
+          <p className="text-sm font-medium text-slate-800 mb-1">Extraction failed</p>
+          <p className="text-sm text-slate-500 mb-5">{error}</p>
+          <button
+            onClick={onRetry}
+            className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (suggestions.length === 0) {
     return (
       <div className="max-w-3xl mx-auto">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-10 text-center">
+          {meetingSummary && <p className="text-sm text-slate-600 mb-4">{meetingSummary}</p>}
           <p className="text-sm text-slate-500 mb-4">All suggestions have been handled.</p>
           <button
             onClick={() => onDone([])}
@@ -69,6 +98,7 @@ export default function Review({ onDone }: Props) {
             <p className="text-sm text-slate-500 mt-0.5">
               Edit each suggestion, then accept or reject it. Approved tasks go to the Task Board.
             </p>
+            {meetingSummary && <p className="text-xs text-slate-400 mt-1.5">{meetingSummary}</p>}
           </div>
           <button
             onClick={approveAll}

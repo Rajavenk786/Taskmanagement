@@ -4,10 +4,20 @@ import TaskBoard from "@/components/TaskBoard";
 import NewMeeting from "@/components/NewMeeting";
 import Review, { Suggestion } from "@/components/Review";
 import { supabase } from "@/lib/supabase";
-import { Task, FollowUp, Status, initialTasks, fromRow } from "@/data/sampleData";
+import { Task, FollowUp, Status, Priority, initialTasks, fromRow } from "@/data/sampleData";
 import { LayoutDashboard, KanbanSquare, CalendarPlus, Loader2 } from "lucide-react";
 
 type Screen = "dashboard" | "new-meeting" | "review" | "board";
+
+type AiTask = {
+  id: string;
+  title: string;
+  description: string;
+  owner_name: string | null;
+  due_date: string | null;
+  priority: string;
+  task_type: string;
+};
 
 const toDbRow = ({ title, owner, dueDate, priority, type, status }: Omit<Task, "id">) => ({
   title,
@@ -24,6 +34,11 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [dbError, setDbError] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extractError, setExtractError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [meetingSummary, setMeetingSummary] = useState("");
+  const [lastMeeting, setLastMeeting] = useState<{ title: string; date: string; notes: string } | null>(null);
 
   const loadTasks = async () => {
     setTasks(null);
@@ -69,11 +84,69 @@ export default function App() {
     );
   };
 
-  const handleExtract = () => setScreen("review");
+  const toSuggestion = (t: AiTask): Suggestion => ({
+    id: t.id,
+    title: t.title,
+    description: t.description,
+    owner: t.owner_name ?? "",
+    dueDate: t.due_date ?? "",
+    priority: (t.priority === "High" || t.priority === "Low" ? t.priority : "Medium") as Priority,
+    type: t.task_type || "Other",
+  });
+
+  const runExtract = async ({ title, date, notes }: { title: string; date: string; notes: string }) => {
+    setLastMeeting({ title, date, notes });
+    setScreen("review");
+    setExtracting(true);
+    setExtractError(null);
+    try {
+      const resp = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/extract-tasks`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ meetingDate: date, notes }),
+      });
+      const body = await resp.json().catch(() => null);
+      if (!resp.ok || !body || typeof body.error === "string") {
+        setExtractError(body?.error ?? "The AI service could not be reached. Please try again.");
+        return;
+      }
+      const aiTasks: unknown = body.tasks;
+      if (!Array.isArray(aiTasks)) {
+        setExtractError("The AI returned an unexpected response. Please try again.");
+        return;
+      }
+      setMeetingSummary(typeof body.summary === "string" ? body.summary : "");
+      setSuggestions((aiTasks as AiTask[]).map(toSuggestion));
+    } catch {
+      setExtractError("The AI service could not be reached. Please try again.");
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleExtract = (title: string, date: string, notes: string) => {
+    runExtract({ title, date, notes });
+  };
+
+  const handleRetryExtract = () => {
+    if (lastMeeting) runExtract(lastMeeting);
+  };
 
   const handleApproved = (approved: Suggestion[]) => {
     if (approved.length > 0) {
-      const rows = approved.map((s) => toDbRow({ ...s, status: "To Do" as const }));
+      const rows = approved.map((s) =>
+        toDbRow({
+          title: s.title,
+          owner: s.owner || "Unassigned",
+          dueDate: s.dueDate,
+          priority: s.priority,
+          type: s.type,
+          status: "To Do" as const,
+        })
+      );
       (async () => {
         const { data, error: err } = await supabase.from("tasks").insert(rows).select();
         if (err || !data) {
@@ -83,6 +156,9 @@ export default function App() {
         setTasks((prev) => [...(data ?? []).map(fromRow), ...(prev ?? [])]);
       })();
     }
+    setSuggestions([]);
+    setMeetingSummary("");
+    setLastMeeting(null);
     setScreen("board");
   };
 
@@ -144,7 +220,16 @@ export default function App() {
           <Dashboard tasks={tasks} followUps={followUps} onGoToBoard={() => setScreen("board")} />
         )}
         {screen === "new-meeting" && <NewMeeting onExtract={handleExtract} />}
-        {screen === "review" && <Review onDone={handleApproved} />}
+        {screen === "review" && (
+          <Review
+            loading={extracting}
+            error={extractError}
+            suggestions={suggestions}
+            meetingSummary={meetingSummary}
+            onRetry={handleRetryExtract}
+            onDone={handleApproved}
+          />
+        )}
         {screen === "board" && <TaskBoard tasks={tasks} onMoveTask={moveTask} />}
       </main>
     </div>
