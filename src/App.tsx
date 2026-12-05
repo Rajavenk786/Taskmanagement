@@ -1,37 +1,72 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Dashboard from "@/components/Dashboard";
 import TaskBoard from "@/components/TaskBoard";
 import NewMeeting from "@/components/NewMeeting";
 import Review, { Suggestion } from "@/components/Review";
-import { initialTasks, initialFollowUps, FollowUp, Task, Status } from "@/data/sampleData";
-import { LayoutDashboard, KanbanSquare, CalendarPlus } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { Task, FollowUp, Status, initialTasks, fromRow } from "@/data/sampleData";
+import { LayoutDashboard, KanbanSquare, CalendarPlus, Loader2 } from "lucide-react";
 
 type Screen = "dashboard" | "new-meeting" | "review" | "board";
 
+const seedTasks: Omit<Task, "id">[] = initialTasks.map(({ id: _id, ...t }) => t);
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [followUps, setFollowUps] = useState<FollowUp[]>(initialFollowUps);
+  const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const moveTask = (id: string, status: Status) =>
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+  useEffect(() => {
+    (async () => {
+      const { data, error: err } = await supabase.from("tasks").select("*").order("created_at");
+      if (err) {
+        setError("Could not load your tasks. Please refresh the page.");
+        return;
+      }
+      if (!data || data.length === 0) {
+        const { data: inserted, error: seedErr } = await supabase
+          .from("tasks")
+          .insert(seedTasks)
+          .select();
+        if (seedErr) {
+          setError("Could not load your tasks. Please refresh the page.");
+          return;
+        }
+        setTasks((inserted ?? []).map(fromRow));
+      } else {
+        setTasks(data.map(fromRow));
+      }
+    })();
+  }, []);
+
+  const followUps: FollowUp[] = (tasks ?? []).map((t) => ({
+    id: `f-${t.id}`,
+    item: t.title,
+    person: t.owner,
+    dueDate: t.dueDate,
+  }));
+
+  const moveTask = (id: string, status: Status) => {
+    setTasks((prev) => (prev ?? []).map((t) => (t.id === id ? { ...t, status } : t)));
+    supabase.from("tasks").update({ status }).eq("id", id).then(() => {}, () => {});
+  };
 
   const handleExtract = () => setScreen("review");
 
   const handleApproved = (approved: Suggestion[]) => {
     if (approved.length > 0) {
-      const newTasks: Task[] = approved.map(({ id, ...rest }) => ({
+      const rows = approved.map(({ id: _id, ...rest }) => ({
         ...rest,
         status: "To Do" as const,
       }));
-      const newFollowUps: FollowUp[] = approved.map((s) => ({
-        id: `f-${s.id}`,
-        item: s.title,
-        person: s.owner,
-        dueDate: s.dueDate,
-      }));
-      setTasks((prev) => [...newTasks, ...prev]);
-      setFollowUps((prev) => [...newFollowUps, ...prev]);
+      (async () => {
+        const { data, error: err } = await supabase.from("tasks").insert(rows).select();
+        if (err || !data) {
+          setError("Could not save the approved tasks. Please try again.");
+          return;
+        }
+        setTasks((prev) => [...(data ?? []).map(fromRow), ...(prev ?? [])]);
+      })();
     }
     setScreen("board");
   };
@@ -41,6 +76,20 @@ export default function App() {
     { key: "new-meeting", label: "New Meeting", icon: CalendarPlus },
     { key: "board", label: "Task Board", icon: KanbanSquare },
   ];
+
+  if (tasks === null) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center gap-2 text-slate-500">
+        {error ? (
+          <p className="text-sm">{error}</p>
+        ) : (
+          <>
+            <Loader2 size={18} className="animate-spin" /> Loading tasks…
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -71,6 +120,11 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-6 py-6">
+        {error && (
+          <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-2 text-sm text-red-700">
+            {error}
+          </div>
+        )}
         {screen === "dashboard" && (
           <Dashboard tasks={tasks} followUps={followUps} onGoToBoard={() => setScreen("board")} />
         )}

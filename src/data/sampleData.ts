@@ -27,6 +27,26 @@ const iso = (offsetDays: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+export type TaskRow = {
+  id: string;
+  title: string;
+  owner: string;
+  due_date: string | null;
+  priority: Priority;
+  type: string;
+  status: Status;
+};
+
+export const fromRow = (r: TaskRow): Task => ({
+  id: r.id,
+  title: r.title,
+  owner: r.owner,
+  dueDate: r.due_date ?? "",
+  priority: r.priority,
+  type: r.type,
+  status: r.status,
+});
+
 export const initialTasks: Task[] = [
   { id: "t1", title: "Draft Q1 project charter", owner: "Sarah Chen", dueDate: iso(2), priority: "High", type: "Planning", status: "To Do" },
   { id: "t2", title: "Collect vendor quotes for office migration", owner: "Miguel Torres", dueDate: iso(5), priority: "Medium", type: "Procurement", status: "To Do" },
