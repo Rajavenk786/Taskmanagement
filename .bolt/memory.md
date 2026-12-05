@@ -17,18 +17,19 @@
 - Dashboard: four status count cards; "Due in next 7 days" list; "At risk" list (overdue or Stuck, red); Follow-ups table derived from tasks (item, owner, due date).
 - Task Board: 4 columns with colored headers + counts; drag-and-drop persists status instantly. Cards show title, type, priority badge, owner, due date; overdue dates red.
 - New Meeting: title, date, large notes textarea, Extract (requires title + notes).
-- Review: hardcoded sample suggestions as editable rows (title, owner, due date, priority High/Medium/Low, type) with Accept/Reject and "Approve all".
+- Review: AI-suggested tasks as editable rows (title, owner, due date, priority High/Medium/Low, type) with Accept/Reject and "Approve all". While Extract runs: "Extracting…" loading state; on failure or empty notes: friendly error with Retry button.
 
 ## Decisions, constraints & rationale
 
-- DB now connected and wired (previous permission blocker resolved). Persistence is live: tasks load from DB, seed sample tasks on first run, drag-and-drop and Review approvals save immediately.
-- Minimal-storage schema chosen per user: **single `tasks` table only**; Dashboard Follow-ups derived from tasks instead of a separate table. No meetings table yet.
+- DB connected and persistence live: tasks load from DB, seed sample tasks on first run, drag-and-drop and Review approvals save immediately.
+- Minimal-storage schema per user: **single `tasks` table only**; Dashboard Follow-ups derived from tasks. No meetings table yet.
+- **AI extraction is real**: server function calls OpenAI (`gpt-4o-mini`, low-cost choice); browser never calls OpenAI; key read from secret `OPENAI_API_KEY` (server returns clear message if missing). Sends meeting date + notes; model instructed to return JSON only with `summary` + `tasks[]` (`title`, `description`, `owner_name`/`due_date` null-safe, `priority`, `task_type`). Prompt rules: only real commitments/requests (not general discussion); resolve relative dates against meeting date; never invent owner/due date (null if absent); High if urgent/critical/blocker/deadline ≤7 days, Low if "nice to have"/low priority, else Medium.
 - Stack/tooling conventions (JSX, Tailwind, lucide-react, `@/` alias, no extra UI packages) are governed by `.bolt/prompt`.
 
 ## Open questions & assumptions
 
-- Assumed statuses exactly To Do/In Progress/Stuck/Down priorities High/Medium/Low; task types have no fixed taxonomy.
-- Extract is stubbed (fixed sample suggestions); no AI call, no meeting records persisted — a `meetings` table may be needed later if real meeting notes/summaries must be saved.
-- Login/auth still unimplemented; single-tenant schema assumed for now.
-- Rejected suggestions hidden on re-extract: unaddressed.
+- `OPENAI_API_KEY` secret not yet set by user (one-time step pending); extraction will error with Retry until it is.
+- AI-extracted tasks are not persisted as meetings; `summary` currently discarded after review — a `meetings` table may be needed if notes/summaries must be saved.
+- Assumed statuses exactly To Do/In Progress/Stuck/Done; priorities High/Medium/Low; task types fixed to Development/Design/Review/Admin/Follow-up/Other (AI taxonomy).
+- Login/auth still unimplemented; single-tenant schema assumed.
 - Verify sample-task seeding behaves correctly on first load in user's environment.
