@@ -9,7 +9,16 @@ import { LayoutDashboard, KanbanSquare, CalendarPlus, Loader2 } from "lucide-rea
 
 type Screen = "dashboard" | "new-meeting" | "review" | "board";
 
-const seedTasks: Omit<Task, "id">[] = initialTasks.map(({ id: _id, ...t }) => t);
+const toDbRow = ({ title, owner, dueDate, priority, type, status }: Omit<Task, "id">) => ({
+  title,
+  owner,
+  due_date: dueDate || null,
+  priority,
+  type,
+  status,
+});
+
+const seedTasks = initialTasks.map(({ id: _id, ...t }) => toDbRow(t));
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
@@ -55,10 +64,7 @@ export default function App() {
 
   const handleApproved = (approved: Suggestion[]) => {
     if (approved.length > 0) {
-      const rows = approved.map(({ id: _id, ...rest }) => ({
-        ...rest,
-        status: "To Do" as const,
-      }));
+      const rows = approved.map((s) => toDbRow({ ...s, status: "To Do" as const }));
       (async () => {
         const { data, error: err } = await supabase.from("tasks").insert(rows).select();
         if (err || !data) {
