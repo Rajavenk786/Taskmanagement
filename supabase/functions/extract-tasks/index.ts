@@ -87,8 +87,18 @@ Deno.serve(async (req: Request) => {
     });
 
     if (!resp.ok) {
-      console.error("OpenAI request failed:", resp.status, await resp.text());
-      return json({ error: "The AI service could not process these notes. Please try again." }, 502);
+      const errText = await resp.text();
+      console.error("OpenAI request failed:", resp.status, errText);
+      let detail = "";
+      try {
+        detail = JSON.parse(errText)?.error?.message ?? "";
+      } catch {
+        detail = errText.slice(0, 200);
+      }
+      return json(
+        { error: `The AI service rejected the request (${resp.status})${detail ? `: ${detail}` : "."}` },
+        502
+      );
     }
 
     const completion = await resp.json();
