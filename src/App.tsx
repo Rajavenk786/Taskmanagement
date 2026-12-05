@@ -23,29 +23,35 @@ const seedTasks = initialTasks.map(({ id: _id, ...t }) => toDbRow(t));
 export default function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
   const [tasks, setTasks] = useState<Task[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [dbError, setDbError] = useState<string | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      const { data, error: err } = await supabase.from("tasks").select("*").order("created_at");
-      if (err) {
-        setError("Could not load your tasks. Please refresh the page.");
+  const loadTasks = async () => {
+    setTasks(null);
+    setDbError(null);
+    const { data, error: err } = await supabase.from("tasks").select("*").order("created_at");
+    if (err) {
+      setDbError(`Could not reach the database: ${err.message}. Showing sample data until it connects.`);
+      setTasks(initialTasks);
+      return;
+    }
+    if (!data || data.length === 0) {
+      const { data: inserted, error: seedErr } = await supabase
+        .from("tasks")
+        .insert(seedTasks)
+        .select();
+      if (seedErr) {
+        setDbError(`Could not save the starting tasks: ${seedErr.message}. Showing sample data until it connects.`);
+        setTasks(initialTasks);
         return;
       }
-      if (!data || data.length === 0) {
-        const { data: inserted, error: seedErr } = await supabase
-          .from("tasks")
-          .insert(seedTasks)
-          .select();
-        if (seedErr) {
-          setError("Could not load your tasks. Please refresh the page.");
-          return;
-        }
-        setTasks((inserted ?? []).map(fromRow));
-      } else {
-        setTasks(data.map(fromRow));
-      }
-    })();
+      setTasks((inserted ?? []).map(fromRow));
+    } else {
+      setTasks(data.map(fromRow));
+    }
+  };
+
+  useEffect(() => {
+    loadTasks();
   }, []);
 
   const followUps: FollowUp[] = (tasks ?? []).map((t) => ({
@@ -57,7 +63,10 @@ export default function App() {
 
   const moveTask = (id: string, status: Status) => {
     setTasks((prev) => (prev ?? []).map((t) => (t.id === id ? { ...t, status } : t)));
-    supabase.from("tasks").update({ status }).eq("id", id).then(() => {}, () => {});
+    supabase.from("tasks").update({ status }).eq("id", id).then(
+      ({ error }) => error && setDbError(`Could not save the move: ${error.message}. Changes may not persist.`),
+      () => {}
+    );
   };
 
   const handleExtract = () => setScreen("review");
@@ -68,7 +77,7 @@ export default function App() {
       (async () => {
         const { data, error: err } = await supabase.from("tasks").insert(rows).select();
         if (err || !data) {
-          setError("Could not save the approved tasks. Please try again.");
+          setDbError(`Could not save the approved tasks: ${err?.message ?? "unknown error"}.`);
           return;
         }
         setTasks((prev) => [...(data ?? []).map(fromRow), ...(prev ?? [])]);
@@ -86,13 +95,7 @@ export default function App() {
   if (tasks === null) {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center gap-2 text-slate-500">
-        {error ? (
-          <p className="text-sm">{error}</p>
-        ) : (
-          <>
-            <Loader2 size={18} className="animate-spin" /> Loading tasks…
-          </>
-        )}
+        <Loader2 size={18} className="animate-spin" /> Loading tasks…
       </div>
     );
   }
@@ -126,9 +129,15 @@ export default function App() {
       </header>
 
       <main className="max-w-7xl mx-auto px-6 py-6">
-        {error && (
-          <div className="mb-4 rounded-lg bg-red-50 border border-red-200 px-4 py-2 text-sm text-red-700">
-            {error}
+        {dbError && (
+          <div className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-800 flex items-center justify-between gap-3">
+            <span>{dbError}</span>
+            <button
+              onClick={loadTasks}
+              className="shrink-0 rounded-md bg-amber-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-700 transition-colors"
+            >
+              Retry
+            </button>
           </div>
         )}
         {screen === "dashboard" && (
