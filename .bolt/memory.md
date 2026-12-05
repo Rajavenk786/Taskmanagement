@@ -28,7 +28,7 @@
 
 ## Open questions & assumptions
 
-- `OPENAI_API_KEY` secret not yet set by user (one-time step pending); extraction will error with Retry until it is.
+- **OpenAI account has no credits/billing set up** (verified end-to-end: server function deployed, key valid and received, OpenAI declines calls for lack of credit). User must add credits at platform.openai.com billing; no code change needed — Retry after topping up.
 - AI-extracted tasks are not persisted as meetings; `summary` currently discarded after review — a `meetings` table may be needed if notes/summaries must be saved.
 - Assumed statuses exactly To Do/In Progress/Stuck/Done; priorities High/Medium/Low; task types fixed to Development/Design/Review/Admin/Follow-up/Other (AI taxonomy).
 - Login/auth still unimplemented; single-tenant schema assumed.
