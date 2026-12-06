@@ -23,12 +23,12 @@
 
 - DB connected and persistence live: tasks load from DB, seed sample tasks on first run, drag-and-drop and Review approvals save immediately.
 - Minimal-storage schema per user: **single `tasks` table only**; Dashboard Follow-ups derived from tasks. No meetings table yet.
-- **AI extraction is real**: server function calls OpenAI (`gpt-4o-mini`, low-cost choice); browser never calls OpenAI; key read from secret `OPENAI_API_KEY` (server returns clear message if missing). Sends meeting date + notes; model instructed to return JSON only with `summary` + `tasks[]` (`title`, `description`, `owner_name`/`due_date` null-safe, `priority`, `task_type`). Prompt rules: only real commitments/requests (not general discussion); resolve relative dates against meeting date; never invent owner/due date (null if absent); High if urgent/critical/blocker/deadline ≤7 days, Low if "nice to have"/low priority, else Medium.
+- **AI extraction is real and verified working end-to-end** (user added OpenAI credits; live test extracted real commitments, ignored non-commitments, returned summary). Server function calls OpenAI (`gpt-4o-mini`); browser never calls OpenAI; key from secret `OPENAI_API_KEY`. Sends meeting date + notes; model returns JSON only with `summary` + `tasks[]` (`title`, `description`, `owner_name`/`due_date` null-safe, `priority`, `task_type`). Prompt rules: only real commitments/requests; resolve relative dates against meeting date; never invent owner/due date (null if absent); High if urgent/critical/blocker/deadline ≤7 days, Low if "nice to have"/low priority, else Medium.
 - Stack/tooling conventions (JSX, Tailwind, lucide-react, `@/` alias, no extra UI packages) are governed by `.bolt/prompt`.
 
 ## Open questions & assumptions
 
-- **OpenAI account has no credits/billing set up** (verified end-to-end: server function deployed, key valid and received, OpenAI declines calls for lack of credit). User must add credits at platform.openai.com billing; no code change needed — Retry after topping up.
+- ~~OpenAI billing missing~~ **Resolved**: user topped up credits and extraction was verified with a live test.
 - AI-extracted tasks are not persisted as meetings; `summary` currently discarded after review — a `meetings` table may be needed if notes/summaries must be saved.
 - Assumed statuses exactly To Do/In Progress/Stuck/Done; priorities High/Medium/Low; task types fixed to Development/Design/Review/Admin/Follow-up/Other (AI taxonomy).
 - Login/auth still unimplemented; single-tenant schema assumed.
