@@ -14,7 +14,7 @@ Respond with JSON only, no prose, in exactly this shape:
 Rules:
 - "summary" is 1-3 sentences summarizing the meeting.
 - Only extract real commitments or requests, not general discussion.
-- Resolve relative dates like "Tuesday" or "next Friday" using the meeting date provided.
+- Resolve relative dates like "Tuesday" or "next Friday" using the meeting date provided and the day calendar given in the user message. "Next Friday" and similar phrases mean the later possible occurrence (skip the nearest one). Always answer with the exact YYYY-MM-DD from the calendar.
 - Never invent an owner or a due date. Use null when the notes don't say.
 - Priority "High" if the notes say urgent or critical, mention a blocker, or give a deadline within a week of the meeting date. "Low" if described as low priority or nice to have. Otherwise "Medium".
 - "task_type" must be one of: Development, Design, Review, Admin, Follow-up, Other. Pick the closest fit.`;
@@ -68,7 +68,17 @@ Deno.serve(async (req: Request) => {
       weekday: "long",
       timeZone: "UTC",
     });
-    const userPrompt = `Meeting date: ${meetingDate} (${weekday})\n\nMeeting notes:\n${notes.slice(0, 12000)}`;
+    // Give the model an exact day-by-day calendar so "next Friday" style dates resolve correctly
+    // regardless of its internal date arithmetic.
+    const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const base = new Date(`${meetingDate}T00:00:00Z`);
+    const calendar: string[] = [];
+    for (let i = 1; i <= 21; i++) {
+      const d = new Date(base);
+      d.setUTCDate(d.getUTCDate() + i);
+      calendar.push(`${d.toISOString().slice(0, 10)} = ${DAY_NAMES[d.getUTCDay()]}`);
+    }
+    const userPrompt = `Meeting date: ${meetingDate} (${weekday})\n\nDay calendar for reference (date = weekday):\n${calendar.join("\n")}\n\nMeeting notes:\n${notes.slice(0, 12000)}`;
 
     const resp = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
