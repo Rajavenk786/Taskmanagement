@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Priority, priorityStyles } from "@/data/sampleData";
 import { Check, X, CheckCheck, Loader2, AlertTriangle } from "lucide-react";
 
@@ -23,6 +23,10 @@ type Props = {
 
 export default function Review({ loading, error, suggestions: initial, meetingSummary, onRetry, onDone }: Props) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>(initial);
+
+  useEffect(() => {
+    setSuggestions(initial);
+  }, [initial]);
 
   const update = (id: string, field: keyof Suggestion, value: string) =>
     setSuggestions((prev) => prev.map((s) => (s.id === id ? { ...s, [field]: value } : s)));
