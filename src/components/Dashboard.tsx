@@ -25,12 +25,13 @@ export default function Dashboard({ tasks, followUps, onGoToBoard }: Props) {
     <div className="space-y-6">
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
         {STATUSES.map((status) => (
-          <div key={status} className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <span className={`w-2.5 h-2.5 rounded-full ${statusStyles[status].dot}`} />
-              <p className="text-sm font-medium text-slate-500">{status}</p>
+          <div key={status} className="rounded-xl shadow-sm overflow-hidden bg-white">
+            <div className={`${statusStyles[status].header} px-4 py-2.5 flex items-center justify-between`}>
+              <p className="text-sm font-semibold text-white">{status}</p>
             </div>
-            <p className="text-3xl font-bold text-slate-800">{tasks.filter((t) => t.status === status).length}</p>
+            <div className="p-4">
+              <p className="text-3xl font-bold text-slate-800">{tasks.filter((t) => t.status === status).length}</p>
+            </div>
           </div>
         ))}
       </div>
