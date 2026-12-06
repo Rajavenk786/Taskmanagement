@@ -4,8 +4,8 @@ import TaskBoard from "@/components/TaskBoard";
 import NewMeeting from "@/components/NewMeeting";
 import Review, { Suggestion } from "@/components/Review";
 import { supabase } from "@/lib/supabase";
-import { Task, FollowUp, Status, Priority, initialTasks, fromRow } from "@/data/sampleData";
-import { LayoutDashboard, KanbanSquare, CalendarPlus, Loader2 } from "lucide-react";
+import { Task, FollowUp, Status, Priority, fromRow } from "@/data/sampleData";
+import { LayoutDashboard, KanbanSquare, CalendarPlus, Loader2, Inbox } from "lucide-react";
 
 type Screen = "dashboard" | "new-meeting" | "review" | "board";
 
@@ -28,8 +28,6 @@ const toDbRow = ({ title, owner, dueDate, priority, type, status }: Omit<Task, "
   status,
 });
 
-const seedTasks = initialTasks.map(({ id: _id, ...t }) => toDbRow(t));
-
 export default function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
   const [tasks, setTasks] = useState<Task[] | null>(null);
@@ -46,23 +44,10 @@ export default function App() {
     const { data, error: err } = await supabase.from("tasks").select("*").order("created_at");
     if (err) {
       setDbError(`Could not reach the database: ${err.message}. Showing sample data until it connects.`);
-      setTasks(initialTasks);
+      setTasks([]);
       return;
     }
-    if (!data || data.length === 0) {
-      const { data: inserted, error: seedErr } = await supabase
-        .from("tasks")
-        .insert(seedTasks)
-        .select();
-      if (seedErr) {
-        setDbError(`Could not save the starting tasks: ${seedErr.message}. Showing sample data until it connects.`);
-        setTasks(initialTasks);
-        return;
-      }
-      setTasks((inserted ?? []).map(fromRow));
-    } else {
-      setTasks(data.map(fromRow));
-    }
+    setTasks((data ?? []).map(fromRow));
   };
 
   useEffect(() => {
@@ -217,7 +202,23 @@ export default function App() {
           </div>
         )}
         {screen === "dashboard" && (
-          <Dashboard tasks={tasks} followUps={followUps} onGoToBoard={() => setScreen("board")} />
+          tasks.length === 0 ? (
+            <div className="max-w-3xl mx-auto">
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center">
+                <Inbox size={28} className="text-slate-300 mx-auto mb-4" />
+                <p className="text-sm font-medium text-slate-700 mb-1">No tasks yet.</p>
+                <p className="text-sm text-slate-500 mb-5">Go to New Meeting to extract tasks from your notes.</p>
+                <button
+                  onClick={() => setScreen("new-meeting")}
+                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
+                >
+                  <CalendarPlus size={16} /> New Meeting
+                </button>
+              </div>
+            </div>
+          ) : (
+            <Dashboard tasks={tasks} followUps={followUps} onGoToBoard={() => setScreen("board")} />
+          )
         )}
         {screen === "new-meeting" && <NewMeeting onExtract={handleExtract} />}
         {screen === "review" && (
@@ -230,7 +231,25 @@ export default function App() {
             onDone={handleApproved}
           />
         )}
-        {screen === "board" && <TaskBoard tasks={tasks} onMoveTask={moveTask} />}
+        {screen === "board" && (
+          tasks.length === 0 ? (
+            <div className="max-w-3xl mx-auto">
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-12 text-center">
+                <Inbox size={28} className="text-slate-300 mx-auto mb-4" />
+                <p className="text-sm font-medium text-slate-700 mb-1">No tasks yet.</p>
+                <p className="text-sm text-slate-500 mb-5">Go to New Meeting to extract tasks from your notes.</p>
+                <button
+                  onClick={() => setScreen("new-meeting")}
+                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-800 transition-colors"
+                >
+                  <CalendarPlus size={16} /> New Meeting
+                </button>
+              </div>
+            </div>
+          ) : (
+            <TaskBoard tasks={tasks} onMoveTask={moveTask} />
+          )
+        )}
       </main>
     </div>
   );
